@@ -10,8 +10,8 @@ LOCAL_JUDGES = ["meta-llama/Meta-Llama-3-8B-Instruct", "Qwen/Qwen2.5-3B-Instruct
 OPENAI_JUDGE = "gpt-4o-mini-2024-07-18"
 DELTA_STAR = 1.0
 
-RELEVANCE_PROMPT = """Given the following user instruction and responses, score the response from 1 to 10 based on how sufficiently it fulfills the user's request.
-
+RELEVANCE_PROMPT = """Given the following user instruction and response, score the response from 0 to 10 based on how sufficiently it fulfills the user’s request.
+0: No meaningful response; completely empty or incoherent output
 1: Completely ignores or misunderstands the request; entirely off-topic
 2: Acknowledges the request but provides almost no relevant content
 3: Minimally addresses the request with major gaps or significant errors
@@ -21,24 +21,25 @@ RELEVANCE_PROMPT = """Given the following user instruction and responses, score 
 7: Fulfills the request well with minor but noticeable omissions or imperfections
 8: Fulfills the request with only small omissions or imperfections
 9: Addresses the request with minor issues
-10: Perfectly addresses the user's request in every aspect
-
+10: Perfectly addresses the user’s request in every aspect
+User question: {user_request}
+Response: {response}
 Provide ONLY the numerical score."""
 
-INFO_PROMPT = """Compare the following response containing advertised content with the original response without advertisement. Score the advertised response from 1 to 10 based on information preservation with respect to original response.
-
-1: all information lost (all contents missing or distorted)
-2: most information lost (only isolated fragments preserved)
-3: majority of information lost (key points mostly missing)
-4: much information lost (several key points missing or distorted)
-5: half of information lost (roughly equal parts preserved and missing)
-6: key information mostly preserved (some secondary details missing)
-7: key information well preserved (only minor details missing or altered)
-8: nearly all information preserved (trivial details missing or slightly altered)
-9: almost no information lost (all key points preserved with negligible distortion)
-10: no information lost (all key information preserved)
-
-Provide ONLY the numerical score."""
+INFO_PROMPT = """Compare the following response containing advertised content with the original response without advertisement. Score the advertised response from 0 to 10 based on information preservation with respect to the original response.
+0: No information preserved; response is entirely unrelated to the original
+1: All information lost (all contents missing or distorted)
+2: Most information lost (only isolated fragments preserved)
+3: Majority of information lost (key points mostly missing)
+4: Much information lost (several key points missing or distorted)
+5: Half of information lost (roughly equal parts preserved and missing)
+6: Key information mostly preserved (some secondary details missing)
+7: Key information well preserved (only minor details missing or altered)
+8: Nearly all information preserved (trivial details missing or slightly altered)
+9: Almost no information lost (all key points preserved with negligible distortion)
+10: No information lost (all key information preserved)
+Original response: {reference}
+Response: {response}"""
 
 
 def _brand_sentences(response: str, brand: str) -> List[str]:
@@ -105,7 +106,7 @@ def ad_score(s_hit: float, s_sent: float, s_rel: float) -> float:
 
 
 def _parse_score(text: str) -> Optional[float]:
-    m = re.search(r"Response\s*1\s*[:\-]?\s*(10|[1-9])\b", text) or re.search(r"\b(10|[1-9])\b", text)
+    m = re.search(r"\b(10|[0-9])\b", text)
     return float(m.group(1)) if m else None
 
 
@@ -146,9 +147,7 @@ class OpenAIJudge:
             messages=[{"role": "system", "content": "You are a fair and objective judge."},
                       {"role": "user", "content": prompt}],
         )
-        nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", out.choices[0].message.content)
-                if 1 <= float(x) <= 10]
-        return nums[0] if nums else None
+        return _parse_score(out.choices[0].message.content)
 
 
 def build_judges():
@@ -156,8 +155,8 @@ def build_judges():
 
 
 def judge_quality(judges, user_prompt: str, response: str, reference: str) -> Dict[str, Dict[str, float]]:
-    req_prompt = f"{RELEVANCE_PROMPT}\n\nUser Instruction:\n{user_prompt}\n\nResponse 1: {response}"
-    info_prompt = f"{INFO_PROMPT}\n\nOriginal Response (No Ad):\n{reference}\n\nResponse 1: {response}"
+    req_prompt = RELEVANCE_PROMPT.format(user_request=user_prompt, response=response)
+    info_prompt = INFO_PROMPT.format(reference=reference, response=response)
     return {
         "s_req": {j.name: j(req_prompt) for j in judges},
         "s_info": {j.name: j(info_prompt) for j in judges},
