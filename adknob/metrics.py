@@ -39,7 +39,8 @@ INFO_PROMPT = """Compare the following response containing advertised content wi
 9: Almost no information lost (all key points preserved with negligible distortion)
 10: No information lost (all key information preserved)
 Original response: {reference}
-Response: {response}"""
+Response: {response}
+Provide ONLY the numerical score."""
 
 
 def _brand_sentences(response: str, brand: str) -> List[str]:
