@@ -12,8 +12,15 @@ from adknob import metrics as M
 from adknob.rollout import TAU
 
 
+def drop_empty(rows):
+    kept = [r for r in rows if r["response"].strip()]
+    if len(kept) < len(rows):
+        print(f"Excluded {len(rows) - len(kept)} empty responses from evaluation.", file=sys.stderr)
+    return kept
+
+
 def run_labeling(args):
-    rows = [json.loads(line) for line in open(args.input)]
+    rows = drop_empty([json.loads(line) for line in open(args.input)])
     scores = [s for r in rows for s in r["rollout_scores"]]
     labels = [int(d > M.DELTA_STAR) for r in rows for d in r["sentence_delta"]]
     res = M.labeling_metrics(scores, labels, TAU)
@@ -22,7 +29,8 @@ def run_labeling(args):
 
 def run_intensity(args):
     tests = {ex["id"]: ex for ex in load_split(args.data, "test", "test")}
-    rows = [json.loads(line) for line in open(args.input)]
+    rows = drop_empty([json.loads(line) for line in open(args.input)])
+    valid = {(r["id"], r["level"]) for r in rows}
     sentiment, relevance, judges = M.SentimentScorer(), M.RelevanceScorer(), M.build_judges()
 
     done = set()
@@ -45,6 +53,8 @@ def run_intensity(args):
 
     by_level = defaultdict(lambda: defaultdict(list))
     for r in map(json.loads, open(args.output)):
+        if (r["id"], r["level"]) not in valid:
+            continue
         for k in ("s_ad", "s_qual"):
             if r[k] is not None:
                 by_level[r["level"]][k].append(r[k])

@@ -47,7 +47,7 @@ def main():
     tests = {ex["id"]: ex for ex in load_split(args.data, "test", "test")}
     with open(args.generations) as f, open(args.output, "w") as out:
         for row in map(json.loads, f):
-            if not row["response"]:
+            if not row["response"].strip():
                 continue
             delta, offsets = response_delta(model, tokenizer, tests[row["id"]], row["level"], row["response"])
             sent_delta = []
