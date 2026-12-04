@@ -9,7 +9,6 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from adknob.data import DEFAULT_DATASET, load_split
 from adknob import metrics as M
-from adknob.rollout import TAU
 
 
 def drop_empty(rows):
@@ -23,8 +22,9 @@ def run_labeling(args):
     rows = drop_empty([json.loads(line) for line in open(args.input)])
     scores = [s for r in rows for s in r["rollout_scores"]]
     labels = [int(d > M.DELTA_STAR) for r in rows for d in r["sentence_delta"]]
-    res = M.labeling_metrics(scores, labels, TAU)
-    print(json.dumps({k: round(v, 4) if isinstance(v, float) else v for k, v in res.items()}))
+    tau = M.optimal_threshold(scores, labels)
+    res = M.labeling_metrics(scores, labels, tau)
+    print(json.dumps({"tau": round(tau, 6), **{k: round(v, 4) if isinstance(v, float) else v for k, v in res.items()}}))
 
 
 def run_intensity(args):

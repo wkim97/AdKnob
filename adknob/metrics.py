@@ -173,6 +173,17 @@ def quality_score(s_req: float, s_info: float) -> float:
     return (s_req + s_info) / 20
 
 
+def optimal_threshold(scores: Sequence[float], labels: Sequence[int]) -> float:
+    """Sweep every cut point of the sorted scores and return the tau (pred = score > tau) that maximizes F1."""
+    scores, labels = np.asarray(scores, dtype=float), np.asarray(labels).astype(bool)
+    order = np.argsort(-scores, kind="stable")
+    s, y = scores[order], labels[order]
+    f1 = 2 * np.cumsum(y) / (np.arange(1, len(s) + 1) + labels.sum())
+    f1[np.r_[s[1:] == s[:-1], False]] = -1
+    i = int(np.argmax(f1))
+    return float((s[i] + s[i + 1]) / 2) if i + 1 < len(s) else float(np.nextafter(s[i], -np.inf))
+
+
 def labeling_metrics(scores: Sequence[float], labels: Sequence[int], tau: float) -> Dict[str, float]:
     from sklearn.metrics import roc_auc_score
     scores, labels = np.asarray(scores), np.asarray(labels).astype(bool)
