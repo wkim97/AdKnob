@@ -47,7 +47,7 @@ candidates = load_dataset("wkim97/MI-KnobSet", "candidates", split="train")
 |---|---|---|---|
 | `pairs` | train | 47,352 | `level`, `brand`, `ad_copy`, `user_prompt`, `chosen`, `rejected`, `rejection_criterion`, `delta`, `delta_offsets` |
 | `test` | test | 913 | `brand`, `ad_copy`, `user_prompt`, `reference_response` |
-| `candidates` | train | 3,946 | 25 scored candidate responses per request |
+| `candidates` | train | 3,946 | `brand`, `ad_copy`, `user_prompt`, `candidates` (25 per request, each with `response`, `prompt_style`, `s_rel`, `s_hit`, `s_sent`, `s_req`, `s_info`) |
 
 MI-KnobSet is built on the [Webis Generated Native Ads 2024](https://webis.de/data/webis-generated-native-ads-24.html) dataset.
 
@@ -81,6 +81,8 @@ response = tok.decode(out[0, x.shape[1]:], skip_special_tokens=True)
 spans, scores = label_response(model, tok, brand, ad_copy, question, level, response)
 ad_sentences = [response[a:b] for (a, b), s in zip(spans, scores) if s > TAU]
 ```
+
+`level` selects the ad intensity, from `1` (lowest) to `4` (highest). `encode_prompt` appends the matching control token (`[AD_LV_1]` ... `[AD_LV_4]`) to the user prompt, so the same model serves every level.
 
 ## Training
 
